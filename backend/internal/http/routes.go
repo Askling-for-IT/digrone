@@ -39,7 +39,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool, auth *auth.Client) http.Ha
 		r.Get("/", h.ListPlayers)
 		r.Get("/{id}", h.GetPlayer)
 		r.Group(func(r chi.Router) {
-			r.Use(appmw.RequireAdmin(s))
+			r.Use(appmw.RequireLogin(s))
 			r.Post("/", h.CreatePlayer)
 			r.Put("/{id}", h.UpdatePlayer)
 			r.Delete("/{id}", h.DeletePlayer)
@@ -49,7 +49,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool, auth *auth.Client) http.Ha
 		r.Get("/", h.ListMatches)
 		r.Get("/{id}", h.GetMatch)
 		r.Group(func(r chi.Router) {
-			r.Use(appmw.RequireAdmin(s))
+			r.Use(appmw.RequireLogin(s))
 			r.Post("/", h.SaveMatch)
 			r.Put("/{id}", h.SaveMatch)
 		})
@@ -58,7 +58,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool, auth *auth.Client) http.Ha
 		r.Get("/", h.ListEvents)
 		r.Get("/{id}", h.GetEvent)
 		r.Group(func(r chi.Router) {
-			r.Use(appmw.RequireAdmin(s))
+			r.Use(appmw.RequireLogin(s))
 			r.Post("/", h.SaveEvent)
 			r.Put("/{id}", h.SaveEvent)
 			r.Delete("/{id}", h.DeleteEvent)
@@ -74,7 +74,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool, auth *auth.Client) http.Ha
 		})
 		r.Get("/login", h.AuthLogin)
 		r.Get("/callback", h.AuthCallback)
-		r.With(appmw.RequireAdmin(s)).Get("/me", h.AuthMe)
+		r.With(appmw.RequireLogin(s)).Get("/me", h.AuthMe)
 		r.Post("/logout", h.AuthLogout)
 	})
 	r.Get("/health", handlers.Health)

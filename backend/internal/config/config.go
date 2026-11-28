@@ -11,7 +11,6 @@ type Config struct {
 	OIDCClientID     string
 	OIDCClientSecret string
 	OIDCRedirectURL  string
-	OIDCAdminRole    string
 }
 
 func FromEnv() Config {
@@ -25,7 +24,6 @@ func FromEnv() Config {
 		OIDCClientID:     getEnv("OIDC_CLIENT_ID", "digrone"),
 		OIDCClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 		OIDCRedirectURL:  getEnv("OIDC_REDIRECT_URL", appURL+"/auth/callback"),
-		OIDCAdminRole:    getEnv("OIDC_ADMIN_ROLE", "admin"),
 	}
 }
 

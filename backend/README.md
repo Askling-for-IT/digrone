@@ -33,7 +33,6 @@ with a PostgreSQL server installed on your computer.
 | `OIDC_CLIENT_ID` | No | `digrone` | Confidential Keycloak client |
 | `OIDC_CLIENT_SECRET` | Yes | — | Client secret from Keycloak; keep in `.env` |
 | `OIDC_REDIRECT_URL` | No | `APP_URL` + `/auth/callback` | Login callback registered in Keycloak |
-| `OIDC_ADMIN_ROLE` | No | `admin` | Required role on the configured client |
 
 Database data persists in the Compose volume. Stop the database while keeping data:
 
@@ -345,25 +344,19 @@ Create the realm **`digrone`**, then:
 3. Copy the client secret from the client's **Credentials** tab into
    `backend/.env`. Set `OIDC_ISSUER` to your server URL ending in
    **`/realms/digrone`**.
-4. Under the client's **Roles**, create **`admin`**. Assign that **client role**
-   to each admin user under **Users → Role mapping → Assign role** (filter by
-   clients). A Keycloak realm administrator does not automatically have this role.
-5. Include this client's roles in the **ID token**. Under **Client scopes →
-   digrone-dedicated → Mappers**, add a **User Client Role** mapper. Set its
-   client ID to `digrone`, token claim name to `resource_access.digrone.roles`,
-   claim JSON type to `String`, **Multivalued** on, and **Add to ID token** on.
+4. Keep public user registration disabled in this realm and create editor accounts
+   yourself. Every user who logs in successfully can edit application data.
 
-The backend reads the client role from the verified ID token. Keycloak's default
-access-token role mapper alone is insufficient. If you change the client ID,
-update the mapper's client ID and claim name too.
+No client role or role mapper is required. Existing role mappings can remain;
+they are no longer used for authorization.
 
 ## Authentication endpoints
 
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/auth/login` | Redirect to Keycloak using Authorization Code + PKCE |
-| GET | `/auth/callback` | Verify login and admin role, create session, redirect to `/admin` |
-| GET | `/auth/me` | Return the current admin's subject, username, email, admin flag, and session expiry; HTTP 401 without a valid session |
+| GET | `/auth/callback` | Verify login, create session, redirect to `/admin` |
+| GET | `/auth/me` | Return the current user's subject, username, email, and session expiry; HTTP 401 without a valid session |
 | POST | `/auth/logout` | Delete this application's session and clear cookies; HTTP 204 |
 
 Sessions last **8 hours** without sliding renewal or background token refresh.
@@ -373,13 +366,14 @@ Cookies use HttpOnly and SameSite=Lax; `APP_URL=https://...` also enables Secure
 Expired sessions are rejected immediately and cleaned up on subsequent logins.
 
 Logout ends the digröne session only; the browser may still be signed into
-Keycloak and other applications. Role changes in Keycloak take effect on the
-next login. To revoke an existing application's session immediately, delete the
-user's rows from `public.sessions`.
+Keycloak and other applications. To revoke an existing application's session
+immediately, delete the user's rows from `public.sessions`.
 
-`RequireAdmin` middleware protects `/auth/me` and all player/match/event write routes. It returns
-HTTP 401 for missing/expired sessions and HTTP 403 for sessions without admin
-access.
+`RequireLogin` middleware protects `/auth/me` and all player/match/event write
+routes. It returns HTTP 401 for missing/expired sessions. Every authenticated
+account in the configured realm can edit; no role claim is required. The legacy
+`is_admin` database column is retained for compatibility but is not used for
+authorization. No schema migration is needed for this change.
 
 Go's built-in cross-origin protection guards requests that change data. Browser
 POST/PUT/PATCH/DELETE requests must come from the same origin. The Vite development
@@ -396,8 +390,11 @@ HTTPS domain, preserving the original Host header. Set `APP_URL` and the Keycloa
 redirect URI to that domain. No cross-origin cookie or CORS configuration is
 needed with this layout.
 
-The React admin screen still uses its previous login/storage flow. Wiring that
-screen to these endpoints belongs to the frontend integration step.
+The React `/admin` page uses these endpoints for login status and logout. It
+creates/edits matches and saves results, goals, assists, and penalties together
+through the match API. Imported historical matches are read-only in the UI.
+Player creation is available for adding new names to the event selectors.
+Fines and payments currently remain API-only.
 
 ## Verify
 
@@ -408,10 +405,10 @@ go build -o bin/api ./cmd/api
 
 Authentication was verified using a temporary local OIDC provider issuing signed
 ID tokens and a disposable PostgreSQL database. Checks covered admin login,
-PKCE, state/nonce validation, token signature/issuer/audience/expiry, non-admin
-rejection, session persistence and expiry, logout, and cross-origin POST rejection.
+PKCE, state/nonce validation, token signature/issuer/audience/expiry, session
+persistence and expiry, logout, and cross-origin POST rejection.
 Player endpoints were verified against local PostgreSQL with temporary records:
-public reads, admin-only create/update/delete, persisted names, missing players,
+public reads, authenticated create/update/delete, persisted names, missing players,
 and protection against deleting players referenced by events. Temporary checks
 ran with the race detector; their records and test files were removed afterward.
 Match/event CRUD was verified in a separate temporary PostgreSQL database using
@@ -426,3 +423,12 @@ payments and credits, and recalculation after event edits/deletions or match
 status changes. That database and temporary test file were removed afterward.
 No test files are kept in the repository. A real-server login still requires the
 Keycloak realm and client configuration above.
+
+The API-backed admin flow was checked in Chromium against the actual Go backend,
+a mock OIDC provider issuing signed tokens without role claims, and a disposable
+local PostgreSQL cluster. Checks covered player creation, scheduled/completed
+matches, goals/assists/penalties, combined-save rollback, event preservation and
+removal, public statistics refresh, invalid tokens, cross-origin writes, session
+expiry with draft retention, logout, historical read-only UI, and mobile layout.
+The temporary database cluster, services, and browser fixtures were removed; no
+application or production data was changed.

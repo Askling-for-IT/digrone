@@ -13,7 +13,6 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?Set the digrone client secret}
       OIDC_REDIRECT_URL: ${APP_PUBLIC_URL}/auth/callback
-      OIDC_ADMIN_ROLE: admin
     networks:
       - shared
 
