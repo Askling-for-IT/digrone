@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 const navigationLinks = [
   { to: '/', label: 'Hem' },
   { to: '/statistics', label: 'Statistik' },
+  { to: '/admin', label: 'Admin' },
 ];
 
 const Navigation = () => {
