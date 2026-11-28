@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -69,18 +68,11 @@ func (h *Handlers) AuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var claims struct {
-		Username       string `json:"preferred_username"`
-		Email          string `json:"email"`
-		ResourceAccess map[string]struct {
-			Roles []string `json:"roles"`
-		} `json:"resource_access"`
+		Username string `json:"preferred_username"`
+		Email    string `json:"email"`
 	}
 	if err := identity.Claims(&claims); err != nil {
 		http.Error(w, "Invalid identity claims", http.StatusUnauthorized)
-		return
-	}
-	if !slices.Contains(claims.ResourceAccess[h.cfg.OIDCClientID].Roles, h.cfg.OIDCAdminRole) {
-		http.Error(w, "Admin role required", http.StatusForbidden)
 		return
 	}
 	if claims.Username == "" {
@@ -96,7 +88,7 @@ func (h *Handlers) AuthCallback(w http.ResponseWriter, r *http.Request) {
 	sessionToken := oauth2.GenerateVerifier()
 	session := store.Session{
 		Issuer: identity.Issuer, Subject: identity.Subject,
-		Username: claims.Username, Email: claims.Email, IsAdmin: true,
+		Username: claims.Username, Email: claims.Email,
 		ExpiresAt: time.Now().Add(store.SessionLifetime),
 	}
 	if err := h.store.CreateSession(ctx, sessionToken, session); err != nil {

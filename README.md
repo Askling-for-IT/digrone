@@ -51,7 +51,7 @@ Run these commands from `frontend/`:
 
 - `/frontend` - React application, package files, and frontend build configuration
 - `/frontend/src` - Frontend source code
-- `/frontend/public` - Static assets and legacy JSON data retained for the historical import and old admin screen
+- `/frontend/public` - Static assets and historical JSON source data retained for import reference
 - `/frontend/src/components` - React components
 - `/frontend/src/pages` - Page components
 - `/backend` - Go API, PostgreSQL configuration, and migrations; see [backend setup](backend/README.md)
@@ -71,8 +71,11 @@ tournaments. Separate cup pages have been removed, and their old URLs redirect
 to statistics. Historical Di Gröne results and player totals are preserved by the
 [historical import](backend/imports/README.md).
 
-The legacy admin screen still uses JSON/GitHub storage and will be replaced by an
-API-backed admin interface. Its edits do not affect the public pages.
+The `/admin` page uses Keycloak login and the Go API to create players and
+create/edit matches with their final scores, goals, assists, and penalties. Every
+logged-in user in the configured realm can edit; no separate role is required.
+Imported historical matches remain read-only in the admin UI. Public statistics
+refresh after saves; sporting statistics count completed matches only.
 
 For production, serve the frontend and proxy `/api` and `/auth` to the Go backend
 on the same origin. Configure the web server to serve `index.html` for frontend

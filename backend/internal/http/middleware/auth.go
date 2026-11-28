@@ -15,8 +15,9 @@ func SessionFromContext(ctx context.Context) store.Session {
 	return ctx.Value(sessionKey{}).(store.Session)
 }
 
-// RequireAdmin protects the current-user endpoint and administrative write routes.
-func RequireAdmin(s *store.Store) func(http.Handler) http.Handler {
+// RequireLogin protects the current-user endpoint and all write routes.
+// Every account in the configured realm is an editor.
+func RequireLogin(s *store.Store) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
@@ -32,10 +33,6 @@ func RequireAdmin(s *store.Store) func(http.Handler) http.Handler {
 			}
 			if err != nil {
 				http.Error(w, "Could not load session", http.StatusInternalServerError)
-				return
-			}
-			if !session.IsAdmin {
-				http.Error(w, "Admin role required", http.StatusForbidden)
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
