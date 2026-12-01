@@ -117,8 +117,9 @@ export async function fetchMatches(): Promise<Match[]> {
     return response.json();
 }
 
-export async function fetchPlayerStats(): Promise<PlayerStats[]> {
-    const response = await fetch('/api/statistics/players');
+export async function fetchPlayerStats(competition = ''): Promise<PlayerStats[]> {
+    const filter = competition ? `?competition=${encodeURIComponent(competition)}` : '';
+    const response = await fetch(`/api/statistics/players${filter}`);
     if (!response.ok) {
         throw new Error('Failed to fetch player stats');
     }
