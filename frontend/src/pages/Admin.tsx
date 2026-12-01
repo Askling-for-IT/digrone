@@ -146,9 +146,8 @@ const Admin = () => {
           </div>
         ) : session.data ? <AdminWorkspace session={session.data} /> : (
           <Card>
-            <CardHeader><CardTitle>Logga in</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Logga in till admingränssnittet</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <p>Logga in för att skapa matcher och registrera resultat, mål, assist och utvisningar.</p>
               <Button asChild><a href="/auth/login">Logga in</a></Button>
             </CardContent>
           </Card>
