@@ -26,6 +26,34 @@ type DraftEvent = {
   occurred_at?: string;
 };
 
+const PointsSummary = ({ events, players }: { events: DraftEvent[]; players: Player[] }) => {
+  const goals = events.filter(event => event.event_type === 'goal');
+  const scorers = players
+    .map(player => ({
+      ...player,
+      goals: goals.filter(event => event.player_id === player.id).length,
+      assists: goals.filter(event => event.assisting_player_id === player.id).length,
+    }))
+    .filter(player => player.goals || player.assists)
+    .sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists) || b.goals - a.goals || a.name.localeCompare(b.name, 'sv'));
+
+  if (!scorers.length) return null;
+
+  return (
+    <section aria-labelledby="match-points-heading" className="rounded-lg bg-muted/50 p-3">
+      <h2 id="match-points-heading" className="font-semibold">Poäng (mål + assist)</h2>
+      <dl aria-live="polite" className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        {scorers.map(player => (
+          <div key={player.id} className="flex justify-between gap-3">
+            <dt className="break-words min-w-0">{player.name}</dt>
+            <dd className="font-semibold tabular-nums">{player.goals}+{player.assists}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+};
+
 const localDateTime = (timestamp: string) => {
   const date = new Date(timestamp);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -38,9 +66,8 @@ const MatchForm = ({ match, players, competitions, onClose }: Omit<Props, 'match
   const [opponent, setOpponent] = useState(match?.opponent ?? '');
   const [competition, setCompetition] = useState(match?.competition ?? '');
   const [homeGame, setHomeGame] = useState(match?.home_game ?? true);
-  const [status, setStatus] = useState<MatchInput['status']>(match?.status ?? 'scheduled');
-  const [goalsFor, setGoalsFor] = useState(String(match?.goals_for ?? 0));
-  const [goalsAgainst, setGoalsAgainst] = useState(String(match?.goals_against ?? 0));
+  const [goalsFor, setGoalsFor] = useState(String(match?.goals_for ?? ''));
+  const [goalsAgainst, setGoalsAgainst] = useState(String(match?.goals_against ?? ''));
   const [events, setEvents] = useState<DraftEvent[]>(() => match?.events.map(event => ({
     key: event.id,
     event_type: event.event_type,
@@ -50,6 +77,9 @@ const MatchForm = ({ match, players, competitions, onClose }: Omit<Props, 'match
     comment: event.comment ?? '',
     occurred_at: event.occurred_at,
   })) ?? []);
+
+  const completed = goalsFor !== '' && goalsAgainst !== '';
+  const scoresRequired = goalsFor !== '' || goalsAgainst !== '' || events.length > 0;
 
   const save = useMutation({
     mutationFn: (input: MatchInput) => saveMatch(match?.id, input),
@@ -76,9 +106,9 @@ const MatchForm = ({ match, players, competitions, onClose }: Omit<Props, 'match
       opponent: opponent.trim(),
       competition,
       home_game: homeGame,
-      status,
-      goals_for: status === 'completed' ? Number(goalsFor) : null,
-      goals_against: status === 'completed' ? Number(goalsAgainst) : null,
+      status: completed ? 'completed' : 'scheduled',
+      goals_for: completed ? Number(goalsFor) : null,
+      goals_against: completed ? Number(goalsAgainst) : null,
       events: events.map(event => ({
         event_type: event.event_type,
         player_id: event.player_id,
@@ -119,24 +149,21 @@ const MatchForm = ({ match, players, competitions, onClose }: Omit<Props, 'match
                 </select>
               </div>
               <div>
-                <Label htmlFor="match-status">Status</Label>
-                <select id="match-status" className={selectClass} value={status} onChange={event => setStatus(event.target.value as MatchInput['status'])}>
-                  <option value="scheduled">Planerad</option><option value="completed">Spelad</option><option value="cancelled">Inställd</option>
-                </select>
+                <Label htmlFor="match-goals-for">Di Grönes mål</Label>
+                <Input id="match-goals-for" type="number" min="0" value={goalsFor} onChange={event => setGoalsFor(event.target.value)} required={scoresRequired} />
+              </div>
+              <div>
+                <Label htmlFor="match-goals-against">Motståndarens mål</Label>
+                <Input id="match-goals-against" type="number" min="0" value={goalsAgainst} onChange={event => setGoalsAgainst(event.target.value)} required={scoresRequired} />
               </div>
             </div>
-            {status === 'completed' && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="match-goals-for">Di Grönes mål</Label>
-                  <Input id="match-goals-for" type="number" min="0" value={goalsFor} onChange={event => setGoalsFor(event.target.value)} required />
-                </div>
-                <div>
-                  <Label htmlFor="match-goals-against">Motståndarens mål</Label>
-                  <Input id="match-goals-against" type="number" min="0" value={goalsAgainst} onChange={event => setGoalsAgainst(event.target.value)} required />
-                </div>
-              </div>
-            )}
+            <p className="text-sm text-muted-foreground" role="status">
+              {completed
+                ? 'Sparas som spelad.'
+                : scoresRequired
+                ? 'Ange båda lagens slutresultat för att spara matchen som spelad.'
+                : 'Sparas som planerad. Ange resultat eller lägg till händelser för att registrera en spelad match.'}
+            </p>
             <section aria-labelledby="match-events-heading" className="space-y-4">
               <h2 id="match-events-heading" className="text-lg font-semibold">Mål och utvisningar</h2>
               <p className="text-sm text-muted-foreground">
@@ -188,6 +215,7 @@ const MatchForm = ({ match, players, competitions, onClose }: Omit<Props, 'match
                 <Button type="button" variant="outline" disabled={players.length === 0} onClick={() => addEvent('penalty')}>Lägg till utvisning</Button>
               </div>
             </section>
+            <PointsSummary events={events} players={players} />
             {save.isError && (
               <p role="alert" className="text-red-600 dark:text-red-400">
                 {save.error.message}{' '}
@@ -218,6 +246,9 @@ const MatchEditor = ({ matchId, players, competitions, onClose }: Props) => {
     if (query.isError) return <div role="alert"><p>Kunde inte hämta matchen.</p><Button variant="outline" onClick={onClose}>Tillbaka</Button></div>;
     if (query.data.statistics_in_historical_totals) {
       return <div className="space-y-3"><p>Historiska matcher är skrivskyddade här eftersom spelarstatistiken är importerad som totalsummor.</p><Button variant="outline" onClick={onClose}>Tillbaka</Button></div>;
+    }
+    if (query.data.status === 'cancelled') {
+      return <div className="space-y-3"><p>Inställda matcher kan inte redigeras här.</p><Button variant="outline" onClick={onClose}>Tillbaka</Button></div>;
     }
     return <MatchForm match={query.data} players={players} competitions={competitions} onClose={onClose} />;
   }
