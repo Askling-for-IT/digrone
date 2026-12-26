@@ -260,13 +260,8 @@ const CompetitionStatistics = ({ competition }: { competition: string }) => {
 
 const MatchResult = ({ match }: { match: Match }) => {
   const { goals_for, goals_against } = match;
-  if (match.status === 'cancelled') {
-    return <span className="text-muted-foreground">Inställd</span>;
-  }
-  if (match.status === 'scheduled') {
-    const upcoming = Date.parse(match.start_time) > Date.now();
-    return <span className="text-muted-foreground">{upcoming ? 'Kommande' : 'Inväntar resultat'}</span>;
-  }
+
+
   if (goals_for === null || goals_against === null) {
     return <span className="text-muted-foreground">–</span>;
   }
@@ -282,9 +277,18 @@ const MatchResult = ({ match }: { match: Match }) => {
 
 const Matches = ({ competition, matches }: { competition: string; matches: Match[] }) => {
   const allCompetitions = competition === '';
+  const now = Date.now();
   const visibleMatches = matches
     .filter((match) => allCompetitions || match.competition === competition)
-    .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
+    .sort((a, b) => {
+      const startA = Date.parse(a.start_time);
+      const startB = Date.parse(b.start_time);
+      const upcomingA = a.status === 'scheduled' && startA > now;
+      const upcomingB = b.status === 'scheduled' && startB > now;
+
+      if (upcomingA !== upcomingB) return upcomingA ? -1 : 1;
+      return upcomingA ? startA - startB : startB - startA;
+    });
 
   return (
     <Card className="flex min-w-0 flex-col">

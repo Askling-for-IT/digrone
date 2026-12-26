@@ -90,7 +90,7 @@ const AdminWorkspace = ({ session }: { session: Session }) => {
                       </div>
                       {match.statistics_in_historical_totals ? (
                         <span className="text-sm text-muted-foreground">Historisk match</span>
-                      ) : (
+                      ) : match.status !== 'cancelled' && (
                         <Button variant="outline" onClick={() => setEditing(match.id)} aria-label={`Redigera match mot ${match.opponent}`}>
                           Redigera
                         </Button>
