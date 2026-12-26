@@ -8,11 +8,6 @@ import { fetchMatches, fetchPlayerStats, fetchBeerBalances, type Match } from '@
 
 const selectClass = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm';
 
-type CompletedMatch = Match & {
-  goals_for: number;
-  goals_against: number;
-};
-
 const podiumColors = [
   'bg-yellow-400 text-yellow-900 dark:bg-yellow-700 dark:text-yellow-100',
   'bg-slate-300 text-slate-900 dark:bg-slate-700 dark:text-slate-100',
@@ -62,7 +57,7 @@ const Statistics = () => {
           </>
         )}
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
-          {matchesQuery.isSuccess && <PlayedMatches competition={competition} matches={matches} />}
+          {matchesQuery.isSuccess && <Matches competition={competition} matches={matches} />}
           <BeerBalances />
         </div>
       </main>
@@ -263,22 +258,38 @@ const CompetitionStatistics = ({ competition }: { competition: string }) => {
   );
 };
 
-const PlayedMatches = ({ competition, matches }: { competition: string; matches: Match[] }) => {
+const MatchResult = ({ match }: { match: Match }) => {
+  const { goals_for, goals_against } = match;
+  if (match.status === 'cancelled') {
+    return <span className="text-muted-foreground">Inställd</span>;
+  }
+  if (match.status === 'scheduled') {
+    const upcoming = Date.parse(match.start_time) > Date.now();
+    return <span className="text-muted-foreground">{upcoming ? 'Kommande' : 'Inväntar resultat'}</span>;
+  }
+  if (goals_for === null || goals_against === null) {
+    return <span className="text-muted-foreground">–</span>;
+  }
+
+  const color = goals_for > goals_against
+    ? 'text-primary'
+    : goals_for === goals_against
+    ? 'text-muted-foreground'
+    : 'text-destructive';
+
+  return <span className={`font-semibold ${color}`}>{goals_for} - {goals_against}</span>;
+};
+
+const Matches = ({ competition, matches }: { competition: string; matches: Match[] }) => {
   const allCompetitions = competition === '';
-  const completedMatches = matches
-    .filter(
-      (match): match is CompletedMatch =>
-        (allCompetitions || match.competition === competition) &&
-        match.status === 'completed' &&
-        match.goals_for !== null &&
-        match.goals_against !== null,
-    )
-    .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+  const visibleMatches = matches
+    .filter((match) => allCompetitions || match.competition === competition)
+    .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
 
   return (
     <Card className="flex min-w-0 flex-col">
       <CardHeader>
-        <CardTitle>Spelade matcher</CardTitle>
+        <CardTitle>Matcher</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col">
         <div className="max-h-[600px] flex-1 overflow-y-auto">
@@ -294,45 +305,31 @@ const PlayedMatches = ({ competition, matches }: { competition: string; matches:
               </TableRow>
             </TableHeader>
             <TableBody>
-              {completedMatches.length > 0 ? (
-                completedMatches.map((match) => {
-                  const won = match.goals_for > match.goals_against;
-                  const draw = match.goals_for === match.goals_against;
-                  return (
-                    <TableRow key={match.id}>
-                      <TableCell>{new Date(match.start_time).toLocaleDateString(
-                        'sv-SE', {
-                          day: 'numeric',
-                          month: 'numeric',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
-                      </TableCell>
-                      <TableCell>{match.opponent}</TableCell>
-                      {allCompetitions && (
-                        <TableCell>{match.competition}</TableCell>
-                      )}
-                      <TableCell className="text-center">
-                        <span
-                          className={`font-semibold ${
-                            won
-                              ? 'text-primary'
-                              : draw
-                              ? 'text-muted-foreground'
-                              : 'text-destructive'
-                          }`}
-                        >
-                          {match.goals_for} - {match.goals_against}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
+              {visibleMatches.length > 0 ? (
+                visibleMatches.map((match) => (
+                  <TableRow key={match.id}>
+                    <TableCell>{new Date(match.start_time).toLocaleDateString(
+                      'sv-SE', {
+                        day: 'numeric',
+                        month: 'numeric',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </TableCell>
+                    <TableCell>{match.opponent}</TableCell>
+                    {allCompetitions && (
+                      <TableCell>{match.competition}</TableCell>
+                    )}
+                    <TableCell className="text-center">
+                      <MatchResult match={match} />
+                    </TableCell>
+                  </TableRow>
+                ))
               ) : (
                 <TableRow>
                   <TableCell colSpan={allCompetitions ? 4 : 3} className="text-center text-muted-foreground">
-                    Inga spelade matcher registrerade ännu
+                    Inga matcher registrerade ännu
                   </TableCell>
                 </TableRow>
               )}
